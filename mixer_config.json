@@ -1,0 +1,158 @@
+{
+    "vm_kind": "potato",
+    "startup": false,
+    "com_port": "Auto",
+    "hardware": {
+        "hold_time": 2000,
+        "fade_time": 2000,
+        "tolerance": 30,
+        "scroll_sens": 1
+    },
+    "analog": {
+        "a0": {
+            "label": "Bass",
+            "map_func": "eq",
+            "target": "strip[7].bass"
+        },
+        "a1": {
+            "label": "Mids",
+            "map_func": "eq",
+            "target": "strip[7].mid"
+        },
+        "a2": {
+            "label": "Treble",
+            "map_func": "eq",
+            "target": "strip[7].treble"
+        },
+        "a3": {
+            "label": "SM57",
+            "map_func": "gain",
+            "target": "strip[1].gain"
+        },
+        "a4": {
+            "label": "Volume",
+            "map_func": "gain",
+            "target": "strip[7].gain"
+        }
+    },
+    "touch": {
+        "t1": {
+            "target": "strip[7].A2"
+        },
+        "t2": {
+            "target": "strip[7].A3"
+        },
+        "t3": {
+            "target": "strip[0].B1"
+        },
+        "t4": {
+            "target": "command.restart"
+        }
+    },
+    "categories": [
+        {
+            "name": "Study",
+            "macros": [
+                {
+                    "name": "Physics Wallah",
+                    "type": "URL",
+                    "target": "https://www.pw.live/study-v2/batches/698ad3519549b300a5e1cc6a/khazana/62cc7a39ea773600110bec2f/62cc853e8f90fa001898321e/69c26956fa700930d075a818/khazana-topics/69c26a3fb32e4433dfa33951/content?topicName=Ch+04+%3A+Motion+in+a+Straight+Line&topicId=69c26a3fb32e4433dfa33951&isPurchased=true&year=&teacherId=&categoryName=",
+                    "show_cmd": false
+                },
+                {
+                    "name": "ChatGPT",
+                    "type": "URL",
+                    "target": "https://chatgpt.com",
+                    "show_cmd": false
+                },
+                {
+                    "name": "Gemini",
+                    "type": "URL",
+                    "target": "https://gemini.google.com",
+                    "show_cmd": false
+                },
+                {
+                    "name": "RoseValley",
+                    "type": "URL",
+                    "target": "https://www.rosevalleyadc.com/index.aspx",
+                    "show_cmd": false
+                },
+                {
+                    "name": "Gmail",
+                    "type": "URL",
+                    "target": "https://gmail.com",
+                    "show_cmd": false
+                }
+            ]
+        },
+        {
+            "name": "Music",
+            "macros": [
+                {
+                    "name": "YT Music",
+                    "type": "URL",
+                    "target": "https://music.youtube.com/",
+                    "show_cmd": false
+                },
+                {
+                    "name": "Spotify",
+                    "type": "URL",
+                    "target": "https://open.spotify.com/",
+                    "show_cmd": false
+                }
+            ]
+        },
+        {
+            "name": "Chat",
+            "macros": [
+                {
+                    "name": "Discord",
+                    "type": "App",
+                    "target": "C:\\Users\\Mayukh\\Desktop\\Discord.lnk",
+                    "show_cmd": false
+                },
+                {
+                    "name": "Telegram",
+                    "type": "App",
+                    "target": "C:\\Users\\Mayukh\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Telegram Desktop\\Telegram.lnk",
+                    "show_cmd": false
+                },
+                {
+                    "name": "WhatsApp",
+                    "type": "Command",
+                    "target": "cmd.exe /c start whatsapp:",
+                    "show_cmd": false
+                },
+                {
+                    "name": "Instagram",
+                    "type": "URL",
+                    "target": "https://instagram.com",
+                    "show_cmd": false
+                },
+                {
+                    "name": "Anime",
+                    "type": "URL",
+                    "target": "https://animepahe.com",
+                    "show_cmd": false
+                }
+            ]
+        },
+        {
+            "name": "Server",
+            "macros": [
+                {
+                    "name": "Start",
+                    "type": "Command",
+                    "target": "cd /d D:\\Server && start.bat && start ",
+                    "show_cmd": true
+                },
+                {
+                    "name": "Stop",
+                    "type": "Command",
+                    "target": "cd /d D:\\Server && stop.bat",
+                    "show_cmd": true
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32 Master Console</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    <style>
+        :root {
+            --bg-base: #e6e9ef;
+            --neu-light: #ffffff;
+            --neu-dark: #c4c9d4;
+            --text-main: #2d3436;
+            --text-muted: #8395a7;
+            --border-subtle: rgba(255,255,255,0.4);
+            --accent-fire: #ff4757;
+            --accent-fire-glow: rgba(255, 71, 87, 0.4);
+            --accent-fire-grad: linear-gradient(145deg, #ff6b81, #ff4757);
+            --accent-success: #2ed573;
+            --accent-blue: #1e90ff;
+            --font-ui: 'Outfit', sans-serif;
+            --font-code: 'JetBrains Mono', monospace;
+            --transition-smooth: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        [data-theme="dark"] {
+            --bg-base: #1b1b22;
+            --neu-light: #24242e;
+            --neu-dark: #121216;
+            --text-main: #f1f2f6;
+            --text-muted: #a4b0be;
+            --border-subtle: rgba(255,255,255,0.02);
+            --accent-fire-glow: rgba(255, 71, 87, 0.2);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            background-color: var(--bg-base); color: var(--text-main);
+            font-family: var(--font-ui); margin: 0; padding: 2rem;
+            min-height: 100vh; overflow-x: hidden;
+            transition: background-color 0.5s ease, color 0.5s ease;
+        }
+
+        /* --- Global Animations --- */
+        @keyframes bootUp { 0% { opacity: 0; transform: scale(0.98) translateY(20px); filter: blur(10px); } 100% { opacity: 1; transform: scale(1) translateY(0); filter: blur(0); } }
+        @keyframes pulseLed { 0% { box-shadow: 0 0 0 0 rgba(46, 213, 115, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(46, 213, 115, 0); } 100% { box-shadow: 0 0 0 0 rgba(46, 213, 115, 0); } }
+        .boot-sequence { animation: bootUp 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+        /* --- Neumorphic Primitives --- */
+        .neu-panel {
+            background: var(--bg-base); border-radius: 24px;
+            box-shadow: 12px 12px 24px var(--neu-dark), -12px -12px 24px var(--neu-light);
+            padding: 2rem; border: 1px solid var(--border-subtle);
+            transition: box-shadow 0.5s ease, background 0.5s ease;
+        }
+
+        .neu-pressed {
+            background: var(--bg-base); border-radius: 16px;
+            box-shadow: inset 6px 6px 12px var(--neu-dark), inset -6px -6px 12px var(--neu-light);
+            padding: 1.5rem; transition: box-shadow 0.5s ease, background 0.5s ease;
+        }
+
+        /* --- Typography & Header --- */
+        .console-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 3rem; padding-bottom: 1.5rem; border-bottom: 2px solid rgba(131, 149, 167, 0.2); }
+        h1 { font-weight: 800; font-size: 2.5rem; letter-spacing: -1px; margin: 0; color: var(--text-main); }
+        h4, h5 { color: var(--text-main); }
+        
+        .hardware-status {
+            display: flex; align-items: center; gap: 1rem;
+            background: var(--bg-base); padding: 10px 20px; border-radius: 50px;
+            box-shadow: inset 4px 4px 8px var(--neu-dark), inset -4px -4px 8px var(--neu-light);
+            font-family: var(--font-code); font-size: 0.85rem; font-weight: 700; color: var(--text-muted);
+            transition: box-shadow 0.5s ease, background 0.5s ease;
+        }
+        .led { width: 12px; height: 12px; border-radius: 50%; background: #576574; transition: 0.3s; }
+        .led.active { background: var(--accent-success); animation: pulseLed 2s infinite; }
+
+        /* Theme Toggle Switch */
+        .theme-switch-wrapper { display: flex; align-items: center; gap: 10px; margin-top: 10px;}
+        .theme-label { font-size: 0.8rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px;}
+        .theme-switch { appearance: none; width: 44px; height: 24px; border-radius: 24px; background: var(--bg-base); outline: none; cursor: pointer; box-shadow: inset 3px 3px 6px var(--neu-dark), inset -3px -3px 6px var(--neu-light); position: relative; transition: 0.3s; }
+        .theme-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; background: var(--text-muted); border-radius: 50%; box-shadow: 2px 2px 4px rgba(0,0,0,0.2); transition: 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55); }
+        .theme-switch:checked::after { left: 22px; background: var(--accent-blue); }
+
+        /* --- Buttons --- */
+        .btn-neu { background: var(--bg-base); color: var(--text-main); border: none; border-radius: 12px; padding: 12px 24px; font-weight: 600; font-family: var(--font-ui); box-shadow: 6px 6px 12px var(--neu-dark), -6px -6px 12px var(--neu-light); cursor: pointer; transition: var(--transition-smooth); display: inline-flex; align-items: center; gap: 8px; }
+        .btn-neu:hover { color: var(--accent-blue); transform: translateY(-2px); }
+        .btn-neu:active { box-shadow: inset 4px 4px 8px var(--neu-dark), inset -4px -4px 8px var(--neu-light); transform: translateY(0); }
+        .btn-neu.danger:hover { color: var(--accent-fire); }
+
+        .btn-fire { background: var(--accent-fire-grad); color: white; border: none; border-radius: 12px; padding: 14px 32px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; box-shadow: 0 10px 20px var(--accent-fire-glow), 6px 6px 12px var(--neu-dark), -6px -6px 12px var(--neu-light); cursor: pointer; transition: var(--transition-smooth); position: relative; overflow: hidden; }
+        .btn-fire:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 15px 25px var(--accent-fire-glow); }
+        .btn-fire:active { transform: scale(0.96); box-shadow: 0 5px 10px var(--accent-fire-glow); }
+
+        /* --- Tabs --- */
+        .nav-tabs { border: none; gap: 20px; margin-bottom: 2rem; }
+        .nav-link { border: none !important; border-radius: 16px !important; color: var(--text-muted); font-weight: 600; padding: 12px 30px; background: var(--bg-base); box-shadow: 5px 5px 10px var(--neu-dark), -5px -5px 10px var(--neu-light); transition: var(--transition-smooth); }
+        .nav-link:hover { color: var(--text-main); }
+        .nav-link.active { color: var(--accent-fire); background: var(--bg-base); box-shadow: inset 5px 5px 10px var(--neu-dark), inset -5px -5px 10px var(--neu-light); }
+
+        /* --- Inputs & Controls --- */
+        .input-group-neu { display: flex; flex-direction: column; gap: 8px; margin-bottom: 1.5rem; }
+        label { font-size: 0.8rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1.5px; }
+        .form-control, .form-select { background: var(--bg-base); color: var(--text-main); border: 2px solid transparent; border-radius: 12px; padding: 12px 16px; font-family: var(--font-code); font-size: 0.9rem; box-shadow: inset 5px 5px 10px var(--neu-dark), inset -5px -5px 10px var(--neu-light); transition: var(--transition-smooth); }
+        .form-control:focus, .form-select:focus { background: var(--bg-base); color: var(--text-main); outline: none; border-color: rgba(30, 144, 255, 0.3); box-shadow: inset 8px 8px 16px var(--neu-dark), inset -8px -8px 16px var(--neu-light); }
+
+        /* --- Drag & Drop Sequences --- */
+        .sequence-rack { display: flex; flex-direction: column; gap: 2rem; }
+        .category-rack { background: var(--bg-base); border-radius: 20px; padding: 20px; box-shadow: 8px 8px 16px var(--neu-dark), -8px -8px 16px var(--neu-light); border-left: 4px solid var(--text-muted); transition: box-shadow 0.5s ease, background 0.5s ease, border 0.3s; }
+        .category-rack:hover { border-left-color: var(--accent-blue); }
+        .macro-module { display: grid; grid-template-columns: auto 1fr 1fr auto 1fr auto; align-items: center; gap: 15px; background: var(--bg-base); border-radius: 12px; padding: 12px 20px; margin-top: 15px; box-shadow: 4px 4px 8px var(--neu-dark), -4px -4px 8px var(--neu-light); transition: box-shadow 0.5s ease, background 0.5s ease; }
+        .drag-handle { color: var(--text-muted); cursor: grab; font-size: 1.2rem; display: flex; align-items: center; justify-content: center;}
+        .drag-handle:active { cursor: grabbing; color: var(--accent-fire); }
+        .neu-toggle { appearance: none; width: 44px; height: 24px; border-radius: 24px; background: var(--bg-base); outline: none; cursor: pointer; box-shadow: inset 3px 3px 6px var(--neu-dark), inset -3px -3px 6px var(--neu-light); position: relative; transition: 0.3s; }
+        .neu-toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; background: var(--text-muted); border-radius: 50%; box-shadow: 2px 2px 4px rgba(0,0,0,0.2); transition: 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55); }
+        .neu-toggle:checked { box-shadow: inset 3px 3px 6px rgba(0,0,0,0.1); }
+        .neu-toggle:checked::after { left: 22px; background: var(--accent-fire); }
+
+        /* --- Hardware Visualizers --- */
+        .hardware-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 30px; }
+        .knob-module { display: flex; align-items: center; gap: 20px; padding: 20px; border-radius: 16px; box-shadow: inset 4px 4px 8px var(--neu-dark), inset -4px -4px 8px var(--neu-light); transition: box-shadow 0.5s ease, background 0.5s ease; }
+        
+        /* Rotational Knob */
+        .knob-visual { width: 60px; height: 60px; border-radius: 50%; min-width: 60px; background: var(--bg-base); position: relative; box-shadow: 6px 6px 12px var(--neu-dark), -6px -6px 12px var(--neu-light), inset 2px 2px 4px rgba(255,255,255,0.1); display: flex; justify-content: center; align-items: center; }
+        .knob-visual::after { content: ''; width: 46px; height: 46px; border-radius: 50%; background: repeating-conic-gradient(from 0deg, transparent 0deg 10deg, rgba(0,0,0,0.03) 10deg 20deg); position: absolute; }
+        .knob-indicator { position: absolute; width: 100%; height: 100%; border-radius: 50%; transition: transform 0.1s ease-out; z-index: 2; transform: rotate(-140deg); }
+        .knob-indicator::before { content: ''; position: absolute; width: 4px; height: 14px; background: var(--accent-fire); top: 6px; left: calc(50% - 2px); border-radius: 2px; box-shadow: 0 0 5px var(--accent-fire); }
+
+        /* Linear Fader */
+        .fader-visual { width: 40px; height: 100px; border-radius: 12px; min-width: 40px; background: var(--bg-base); box-shadow: inset 4px 4px 8px var(--neu-dark), inset -4px -4px 8px var(--neu-light); display: flex; justify-content: center; position: relative; padding-top: 10px; padding-bottom: 10px;}
+        .fader-track { width: 6px; height: 100%; background: rgba(0,0,0,0.1); border-radius: 3px; position: relative; box-shadow: inset 1px 1px 3px rgba(0,0,0,0.2); }
+        [data-theme="dark"] .fader-track { background: rgba(255,255,255,0.03); box-shadow: inset 1px 1px 3px rgba(0,0,0,0.5); }
+        .fader-thumb { width: 28px; height: 14px; border-radius: 4px; background: var(--bg-base); position: absolute; left: -11px; bottom: 0%; box-shadow: 2px 2px 5px var(--neu-dark), -2px -2px 5px var(--neu-light), inset 0 1px 1px rgba(255,255,255,0.4); transition: bottom 0.1s linear; z-index: 2; }
+        .fader-thumb::after { content: ''; position: absolute; width: 100%; height: 2px; top: 6px; background: var(--accent-fire); box-shadow: 0 0 5px var(--accent-fire); }
+
+        /* Tactile Button */
+        .tactile-btn-visual { width: 50px; height: 50px; border-radius: 12px; min-width: 50px; background: var(--bg-base); box-shadow: 5px 5px 10px var(--neu-dark), -5px -5px 10px var(--neu-light); display: flex; justify-content: center; align-items: center; font-weight: 800; color: var(--text-muted); transition: 0.15s ease-out; }
+        .tactile-btn-visual.active { box-shadow: inset 4px 4px 8px var(--neu-dark), inset -4px -4px 8px var(--neu-light); color: var(--accent-success); text-shadow: 0 0 8px var(--accent-success); }
+
+        /* --- HUD Toast --- */
+        #hud-toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(100px); background: rgba(20, 20, 20, 0.9); backdrop-filter: blur(10px); color: #fff; padding: 16px 32px; border-radius: 50px; font-weight: 600; letter-spacing: 1px; box-shadow: 0 20px 40px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.1); opacity: 0; transition: all 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55); z-index: 9999; display: flex; align-items: center; gap: 12px; }
+        #hud-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        .toast-spinner { width: 18px; height: 18px; border: 3px solid rgba(255,255,255,0.3); border-top-color: var(--accent-fire); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        ::-webkit-scrollbar { width: 12px; }
+        ::-webkit-scrollbar-track { background: var(--bg-base); }
+        ::-webkit-scrollbar-thumb { background: var(--neu-dark); border-radius: 10px; border: 3px solid var(--bg-base); }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+    </style>
+</head>
+<body>
+
+<div class="container boot-sequence">
+    <div class="neu-panel">
+        
+        <div class="console-header">
+            <div>
+                <h1>Mixer Telemetry</h1>
+                <p class="text-muted mt-1 mb-0" style="font-weight: 600; letter-spacing: 0.5px;">ESP32 Controller Interface v3.2</p>
+                
+                <div class="theme-switch-wrapper">
+                    <span class="theme-label">Dark Mode</span>
+                    <input type="checkbox" id="theme-toggle" class="theme-switch" onchange="toggleTheme()">
+                </div>
+            </div>
+            
+            <div class="d-flex align-items-center gap-4">
+                <div class="hardware-status">
+                    <div class="led" id="status-led"></div>
+                    <span id="status-text">AWAITING LINK...</span>
+                </div>
+                <button class="btn-fire" onclick="saveConfig()">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" style="margin-right: 8px; vertical-align: text-bottom;"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                    FLASH TO BOARD
+                </button>
+            </div>
+        </div>
+
+        <ul class="nav nav-tabs" id="consoleTabs">
+            <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#matrix">Sequence Matrix</a></li>
+            <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#routing">I/O Routing</a></li>
+            <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#calibration">System Calibration</a></li>
+        </ul>
+
+        <div class="tab-content mt-4">
+            <div class="tab-pane fade show active" id="matrix">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <p class="text-muted m-0">Drag handle <strong style="font-size: 1.2rem;">⋮⋮</strong> to organize your software targets.</p>
+                    <button class="btn-neu" onclick="addRack()">+ New Rack</button>
+                </div>
+                <div class="sequence-rack" id="rack-container"></div>
+            </div>
+
+            <div class="tab-pane fade" id="routing">
+                <h4 class="mb-4" style="font-weight: 800;">Analog Inputs</h4>
+                <div class="hardware-grid mb-5" id="knob-container"></div>
+
+                <h4 class="mb-4" style="font-weight: 800;">Tactile Switches (Digital)</h4>
+                <div class="hardware-grid" id="btn-container"></div>
+            </div>
+
+            <div class="tab-pane fade" id="calibration">
+                <div class="neu-pressed mb-5">
+                    <h5 class="mb-4" style="font-weight: 800; border-bottom: 2px solid var(--border-subtle); padding-bottom: 10px;">Display Telemetry</h5>
+                    <div class="row">
+                        <div class="col-md-6"><div class="input-group-neu"><label>Backlight Hold (ms)</label><input type="number" id="sys_hold" class="form-control"></div></div>
+                        <div class="col-md-6"><div class="input-group-neu"><label>Fade Ramp-Down (ms)</label><input type="number" id="sys_fade" class="form-control"></div></div>
+                    </div>
+                </div>
+                <div class="neu-pressed mb-5">
+                    <h5 class="mb-4" style="font-weight: 800; border-bottom: 2px solid var(--border-subtle); padding-bottom: 10px;">Hardware Filtering</h5>
+                    <div class="row">
+                        <div class="col-md-6"><div class="input-group-neu"><label>ADC Noise Gate</label><input type="number" id="sys_tol" class="form-control"></div></div>
+                        <div class="col-md-6"><div class="input-group-neu"><label style="color: var(--accent-fire);">Scroll Multiplier</label><input type="number" id="sys_sens" class="form-control"></div></div>
+                    </div>
+                </div>
+                <div class="neu-pressed">
+                    <h5 class="mb-4" style="font-weight: 800; border-bottom: 2px solid var(--border-subtle); padding-bottom: 10px;">Serial Comms</h5>
+                    <div class="input-group-neu w-50"><label>COM Port Override</label><input type="text" id="sys_com" class="form-control"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="hud-toast"><div class="toast-spinner" id="toast-icon"></div><span id="toast-msg">Initializing...</span></div>
+
+<script>
+    let globalConfig = {};
+
+    function applyTheme(isDark) {
+        if (isDark) { document.body.setAttribute('data-theme', 'dark'); document.getElementById('theme-toggle').checked = true; } 
+        else { document.body.removeAttribute('data-theme'); document.getElementById('theme-toggle').checked = false; }
+    }
+
+    function toggleTheme() {
+        const isDark = document.getElementById('theme-toggle').checked;
+        localStorage.setItem('mixer-theme', isDark ? 'dark' : 'light');
+        applyTheme(isDark);
+    }
+
+    window.onload = () => {
+        const savedTheme = localStorage.getItem('mixer-theme');
+        if (savedTheme === 'dark') applyTheme(true);
+
+        fetch('/api/config').then(r => r.json()).then(data => {
+            globalConfig = data;
+            document.getElementById('status-led').classList.add('active');
+            document.getElementById('status-text').innerText = "LINK ESTABLISHED";
+            document.getElementById('status-text').style.color = "var(--accent-success)";
+            
+            renderRacks(); renderRouting(); renderCalibration();
+            startTelemetry(); // Initialize the live hardware loop!
+        });
+    };
+
+    function showHUD(message, type = 'load') {
+        const toast = document.getElementById('hud-toast');
+        const icon = document.getElementById('toast-icon');
+        document.getElementById('toast-msg').innerText = message;
+        toast.classList.add('show');
+        if(type === 'success') {
+            icon.style.animation = 'none'; icon.style.borderColor = 'var(--accent-success)';
+            icon.innerHTML = '<svg fill="none" stroke="var(--accent-success)" stroke-width="3" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>';
+        } else {
+            icon.style.animation = 'spin 1s linear infinite'; icon.style.borderTopColor = 'var(--accent-fire)'; icon.innerHTML = '';
+        }
+        if(type === 'success') setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    function saveConfig() {
+        showHUD("Compiling Payload...", "load");
+        let newCats = [];
+        document.querySelectorAll('.category-rack').forEach(catEl => {
+            let catName = catEl.querySelector('.cat-name').value;
+            let macros = [];
+            catEl.querySelectorAll('.macro-module').forEach(macEl => {
+                macros.push({
+                    name: macEl.querySelector('.mac-name').value, type: macEl.querySelector('.mac-type').value,
+                    target: macEl.querySelector('.mac-target').value, show_cmd: macEl.querySelector('.mac-show-cmd').checked
+                });
+            });
+            newCats.push({ name: catName, macros: macros });
+        });
+        globalConfig.categories = newCats;
+
+        for(let i=0; i<5; i++){
+            globalConfig.analog[`a${i}`].label = document.getElementById(`lbl_a${i}`).value;
+            globalConfig.analog[`a${i}`].target = document.getElementById(`tgt_a${i}`).value;
+        }
+        for(let i=1; i<5; i++){ globalConfig.touch[`t${i}`].target = document.getElementById(`tgt_t${i}`).value; }
+
+        globalConfig.hardware = {
+            hold_time: parseInt(document.getElementById('sys_hold').value), fade_time: parseInt(document.getElementById('sys_fade').value),
+            tolerance: parseInt(document.getElementById('sys_tol').value), scroll_sens: parseInt(document.getElementById('sys_sens').value)
+        };
+        globalConfig.com_port = document.getElementById('sys_com').value;
+
+        fetch('/api/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(globalConfig) })
+            .then(() => showHUD("FIRMWARE SYNCED OK", "success")).catch(err => showHUD("SYNC FAILED", "error"));
+    }
+
+    // --- The Magic Hardware Loop ---
+    function startTelemetry() {
+        setInterval(() => {
+            fetch('/api/state').then(r => r.json()).then(state => {
+                // Update Knobs A0, A1, A2
+                for(let i=0; i<3; i++) {
+                    let ind = document.getElementById(`ind-a${i}`);
+                    if(ind) {
+                        let val = state.analog[`a${i}`] || 0;
+                        let deg = (val / 4095) * 280 - 140; // Map 0-4095 to -140 -> +140 degrees
+                        ind.style.transform = `rotate(${deg}deg)`;
+                    }
+                }
+                // Update Faders A3, A4
+                for(let i=3; i<5; i++) {
+                    let thumb = document.getElementById(`thumb-a${i}`);
+                    if(thumb) {
+                        let val = state.analog[`a${i}`] || 0;
+                        let pct = (val / 4095) * 100; // Map 0-4095 to 0-100%
+                        thumb.style.bottom = `${pct}%`;
+                    }
+                }
+                // Update Touch Buttons T1-T4
+                for(let i=1; i<5; i++) {
+                    let btn = document.getElementById(`vis-t${i}`);
+                    if(btn) {
+                        if(state.digital[`t${i}`] === 1) btn.classList.add('active');
+                        else btn.classList.remove('active');
+                    }
+                }
+            }).catch(e => {}); // Ignore network drops to prevent console spam
+        }, 100); // Polling at 10Hz for smooth, responsive movement
+    }
+
+    function renderRacks() { /* Identical to previous version */ 
+        const container = document.getElementById('rack-container'); container.innerHTML = '';
+        (globalConfig.categories || []).forEach((rack, rIdx) => {
+            let html = `<div class="category-rack"><div class="d-flex justify-content-between align-items-center mb-2"><div class="d-flex align-items-center w-50 gap-3"><span class="drag-handle rack-handle">⋮⋮</span><input type="text" class="form-control cat-name" style="font-family: var(--font-ui); font-size: 1.2rem; font-weight: 800;" value="${rack.name}"></div><div class="d-flex gap-2"><button class="btn-neu" onclick="addModule(this)">+ Module</button><button class="btn-neu danger" onclick="this.closest('.category-rack').remove()">✕</button></div></div><div class="module-list" style="min-height: 20px;">`;
+            (rack.macros || []).forEach(mod => {
+                let opacity = mod.type === 'Command' ? '1' : '0.4'; let pointer = mod.type === 'Command' ? 'auto' : 'none';
+                html += `<div class="macro-module"><span class="drag-handle mod-handle">⠿</span><input type="text" class="form-control mac-name" placeholder="Identifier" value="${mod.name}"><select class="form-select mac-type" onchange="toggleCmd(this)"><option value="URL" ${mod.type=='URL'?'selected':''}>URL</option><option value="App" ${mod.type=='App'?'selected':''}>App</option><option value="Command" ${mod.type=='Command'?'selected':''}>Command</option></select><div class="d-flex flex-column align-items-center justify-content-center cmd-wrap" style="opacity:${opacity}; pointer-events:${pointer}; transition:0.3s;"><label style="font-size:0.65rem; margin-bottom:2px;">SHOW CMD</label><input type="checkbox" class="neu-toggle mac-show-cmd" ${mod.show_cmd ? 'checked':''}></div><input type="text" class="form-control mac-target" placeholder="Target Path/Arg" value="${mod.target}"><button class="btn-neu danger" style="padding: 10px;" onclick="this.closest('.macro-module').remove()">✕</button></div>`;
+            });
+            html += `</div></div>`; container.insertAdjacentHTML('beforeend', html);
+        });
+        Sortable.create(container, { handle: '.rack-handle', animation: 250, ghostClass: 'opacity-50' });
+        document.querySelectorAll('.module-list').forEach(el => { Sortable.create(el, { handle: '.mod-handle', animation: 250, group: 'shared' }); });
+    }
+
+    function toggleCmd(sel) { let wrap = sel.nextElementSibling; wrap.style.opacity = sel.value === 'Command' ? '1' : '0.4'; wrap.style.pointerEvents = sel.value === 'Command' ? 'auto' : 'none'; }
+    function addRack() { if(!globalConfig.categories) globalConfig.categories = []; globalConfig.categories.push({name: "New Rack", macros: []}); renderRacks(); }
+    function addModule(btn) { btn.closest('.category-rack').querySelector('.module-list').insertAdjacentHTML('beforeend', `<div class="macro-module"><span class="drag-handle mod-handle">⠿</span><input type="text" class="form-control mac-name" placeholder="Identifier" value="New Mod"><select class="form-select mac-type" onchange="toggleCmd(this)"><option value="URL">URL</option><option value="App">App</option><option value="Command">Command</option></select><div class="d-flex flex-column align-items-center justify-content-center cmd-wrap" style="opacity:0.4; pointer-events:none; transition:0.3s;"><label style="font-size:0.65rem; margin-bottom:2px;">SHOW CMD</label><input type="checkbox" class="neu-toggle mac-show-cmd"></div><input type="text" class="form-control mac-target" placeholder="Target Path/Arg" value=""><button class="btn-neu danger" style="padding: 10px;" onclick="this.closest('.macro-module').remove()">✕</button></div>`); }
+
+    function renderRouting() {
+        let knobHtml = '';
+        for(let i=0; i<5; i++){
+            let a = globalConfig.analog[`a${i}`] || {label: '', target: ''};
+            
+            // Render Knobs for A0, A1, A2 -- Render Faders for A3, A4
+            let visualizerHtml = i < 3 
+                ? `<div class="knob-visual"><div class="knob-indicator" id="ind-a${i}"></div></div>`
+                : `<div class="fader-visual"><div class="fader-track"><div class="fader-thumb" id="thumb-a${i}"></div></div></div>`;
+
+            knobHtml += `
+                <div class="knob-module">
+                    ${visualizerHtml}
+                    <div class="w-100 ps-2">
+                        <label class="d-block mb-1 text-uppercase" style="color: var(--accent-fire);">Channel A${i}</label>
+                        <div class="d-flex gap-2">
+                            <input type="text" id="lbl_a${i}" class="form-control w-50" placeholder="Display Name" value="${a.label}">
+                            <input type="text" id="tgt_a${i}" class="form-control w-100" placeholder="HID Mapping" value="${a.target}">
+                        </div>
+                    </div>
+                </div>`;
+        }
+        document.getElementById('knob-container').innerHTML = knobHtml;
+
+        let btnHtml = '';
+        for(let i=1; i<5; i++){
+            let t = globalConfig.touch[`t${i}`] || {target: ''};
+            btnHtml += `
+                <div class="knob-module">
+                    <div class="tactile-btn-visual" id="vis-t${i}">T${i}</div>
+                    <div class="w-100 ps-2">
+                        <label class="d-block mb-1 text-uppercase" style="color: var(--accent-fire);">Digital Switch ${i}</label>
+                        <input type="text" id="tgt_t${i}" class="form-control" placeholder="Action Mapping" value="${t.target}">
+                    </div>
+                </div>`;
+        }
+        document.getElementById('btn-container').innerHTML = btnHtml;
+    }
+
+    function renderCalibration() {
+        let hw = globalConfig.hardware || {};
+        document.getElementById('sys_hold').value = hw.hold_time || 2000;
+        document.getElementById('sys_fade').value = hw.fade_time || 1000;
+        document.getElementById('sys_tol').value = hw.tolerance || 30;
+        document.getElementById('sys_sens').value = hw.scroll_sens || 250;
+        document.getElementById('sys_com').value = globalConfig.com_port || 'Auto';
+    }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
